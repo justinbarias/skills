@@ -130,7 +130,7 @@ The palette is navy ink on white, with eight saturated line colors and one red. 
 - **Signal Red** (`signal`): The position marker and the "Send to Claude" button. The hover state is Deep Signal Red (`signal-strong`). The dark theme uses a lighter coral (`signal-dark`) with near-black text.
 
 ### Secondary
-- **Line Colors** (`line-green` through `line-brown`): One per plan, assigned by plan order and repeated after eight. They fill the track, the pill, the ring stroke, and the group rule. The amber is darkened to `line-amber` so that a ring on the white ground reaches 3:1 contrast. Pill text is white, except on amber, where it is navy.
+- **Line Colors** (`line-green` through `line-brown`): One per plan, assigned by plan order and repeated after eight. They fill the track, the pill, the ring stroke, and the group rule. A plan whose id is a file name has a short color tick in place of the pill. The amber is darkened to `line-amber` so that a ring on the white ground reaches 3:1 contrast. Pill text is white, except on amber, where it is navy.
 - **Focus Blue** (`focus`): The focus outline only. The rail uses a pale yellow outline instead, because blue fails on navy.
 
 ### Neutral
@@ -175,9 +175,9 @@ The shell is two columns, a 264px rail and a fluid main area. Opening a task add
 
 Main content stacks in sections with 44px between them. Padding scales from 20px to 44px at the left. The diagram sits first under the headline. Ready work follows, then waiting and recent changes as two columns, then counts, the feature map, and all work.
 
-The diagram scrolls sideways inside its own container. Each plan segment has a 150px minimum. Segment length follows task count, between 3 and 12 units.
+The diagram scrolls sideways inside its own container. Each segment has a 150px minimum. On the full page a segment is a plan, and its length follows the task count, between 3 and 12 units. When the reader chooses a plan, a segment is a phase, and each stop keeps 27px.
 
-Layout responds to the main container, not the viewport. At 860px the two columns merge and the owner column hides. At 600px the feature map becomes two columns: the feature, and its tasks of all plans in plan order. At 520px the action button drops below the row. At 900px the rail becomes a top strip and the line list becomes a wrapping row of pills.
+Layout responds to the main container, not the viewport. At 860px the two columns merge and the owner column hides. At 600px the feature map becomes two columns: the feature, and its tasks of all plans in plan order. At 520px the action button drops below the row. At 900px the rail becomes a top strip, and a button with the name of the plan opens the line list.
 
 Spacing steps in 4px to 10px units inside rows and 16px to 44px between groups. Rows are at least 54px tall.
 
