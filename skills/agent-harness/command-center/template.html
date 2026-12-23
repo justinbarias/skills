@@ -1,4 +1,5 @@
 <title>Command center</title>
+<meta name="claude:search" content="A status board, or command center, for the execution plans of one code repository. The reader chooses a plan and sees its tasks as stops on a transit line diagram, with what is ready, what waits, and what changed. A ready task can be sent to a Claude session as a handoff prompt.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* A line diagram of the project: plans are lines, tasks are stops, gates are interchange stations.
@@ -63,6 +64,17 @@ svg.gl, svg.ic { flex: none; display: block }
 .ln[aria-pressed="true"] { background: var(--rail-ink); color: var(--rail) }
 .ln small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--rail-muted) }
 .ln[aria-pressed="true"] small { color: inherit; opacity: 0.75 }
+/* the plan chooser: a search box over the list of plans. On a narrow screen a button opens it. */
+.choose { display: none }
+.finder { position: sticky; top: -28px; z-index: 1; padding: 0 0 12px; background: var(--rail) }
+.rail .finder input { width: 100%; border-color: var(--rail-muted); background: var(--rail-hot); color: var(--rail-ink) }
+.rail .finder input::placeholder { color: var(--rail-muted); opacity: 1 }
+.lines-h, .lines-more > summary { padding: 16px 8px 6px; font-size: 13px; font-weight: 600; color: var(--rail-muted) }
+.lines-more > summary { cursor: pointer } .lines-more > summary:hover { color: var(--rail-ink) }
+.lines-none { padding: 14px 8px; border-top: 1px solid var(--rail-hair); font-size: 13.5px; color: var(--rail-muted) }
+.tick { width: 22px; height: 8px; margin-top: 6px; background: var(--line); border-radius: 4px }
+.tick.all { background: linear-gradient(90deg, var(--l0) 0 25%, var(--l1) 0 50%, var(--l2) 0 75%, var(--l5) 0) }
+.group header .tick, .where .tick, .seg-name .tick, .map .tick { display: inline-block; margin-top: 0 } .seg-name .tick { margin-top: 5px }
 .rail-foot { margin-top: auto; padding: 22px 8px 0; font-size: 12.5px; color: var(--rail-muted) }
 .rbtn { display: block; margin-bottom: 12px; padding: 8px 12px; border: 1.5px solid var(--rail-ink); border-radius: 4px; color: var(--rail-ink); font-weight: 600; font-size: 13.5px }
 .rbtn:hover { background: var(--rail-hot) }
@@ -82,10 +94,10 @@ svg.gl, svg.ic { flex: none; display: block }
 .scroll { overflow-x: auto; scrollbar-width: thin }
 .diagram { position: relative; display: flex; min-width: calc(var(--segs, 4) * 150px); padding: 0 76px 62px 6px }
 .seg { position: relative; min-width: 150px; transition: opacity 0.2s var(--ease) }
-.seg.dim { opacity: 0.32 }
 .seg-name { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: start; width: 100%; min-height: 62px; padding: 4px 14px 0 0; margin-bottom: 36px;
   font-weight: 600; font-size: 14px; line-height: 1.25; border-radius: 4px }
-.seg-name:hover .sn > span:first-child { text-decoration: underline; text-underline-offset: 3px }
+.seg-name.solo { grid-template-columns: minmax(0, 1fr) }
+button.seg-name:hover .sn > span:first-child { text-decoration: underline; text-underline-offset: 3px }
 .sn { min-width: 0; overflow-wrap: anywhere } .sn > span:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .sn small { display: block; margin-top: 2px; font-weight: 400; font-size: 12.5px; color: var(--muted) }
 .track { position: relative; height: 12px }
@@ -212,6 +224,7 @@ select, input[type="search"] { height: 36px; padding: 0 10px; border: 1.5px soli
 .panel .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px }
 .panel h2:focus { outline: none }
 .panel h2 { font-size: 21px; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance }
+.panel .where > span:last-child { flex: 1 1 0 }
 .panel .where { margin-top: 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted) }
 .close { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 4px; flex: none } .close:hover { background: var(--sunk) }
 .state { display: flex; align-items: center; gap: 8px; margin-top: 18px; padding: 10px 0; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--hair); font-weight: 600 }
@@ -250,10 +263,11 @@ select, input[type="search"] { height: 36px; padding: 0 10px; border: 1.5px soli
   .shell { grid-template-columns: minmax(0, 1fr) }
   .rail { position: static; height: auto; padding: 18px 16px 14px }
   .brand { padding-bottom: 12px } .brand h1 { font-size: 20px }
-  #lines { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 0 3px }
-  #lines li { max-width: 100% }
-  .ln { display: flex; align-items: center; gap: 7px; width: auto; max-width: 100%; border: 0; padding: 5px 10px 5px 5px; border-radius: 999px; font-size: 13.5px }
-  .ln > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .ln small { display: none }
+  .choose { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; border: 1.5px solid var(--rail-ink); border-radius: 4px; font-weight: 600 }
+  .choose span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .choose svg { transform: rotate(90deg) } .choose[aria-expanded="true"] svg { transform: rotate(-90deg) }
+  .finder { position: static; padding: 12px 0 }
+  .finder, #lines { display: none } .rail.choosing .finder:not([hidden]), .rail.choosing #lines { display: block }
+  .rail.choosing #lines { max-height: 55vh; margin-top: 8px; overflow-y: auto }
   .rail-foot { margin-top: 0; padding-top: 12px } .rail-foot:has(#install[hidden]) { display: none } .rail { overflow: visible }
 
   .wrap { padding: 22px 16px 56px }
@@ -264,12 +278,14 @@ select, input[type="search"] { height: 36px; padding: 0 10px; border: 1.5px soli
 <div class="shell" id="shell">
   <nav class="rail" aria-label="Plans">
     <div class="brand"><h1 id="name"></h1><p>Command center</p></div>
-    <ul id="lines"></ul>
+    <button class="choose" id="choose" aria-expanded="false" aria-controls="lines"></button>
+    <div class="finder" id="finder"><input type="search" id="plan-q" placeholder="Find a plan" aria-label="Find a plan"></div>
+    <div id="lines"></div>
     <div class="rail-foot"><button class="rbtn" id="install" hidden>Install as app</button></div>
   </nav>
   <main class="wrap" id="main">
     <header class="top"><div><p class="sent" id="now"></p><p class="sub" id="sub"></p><p class="filter" id="filter" hidden></p></div><p class="stamp" id="stamp"></p></header>
-    <section class="diagram-sec" aria-label="Line diagram of the plans">
+    <section class="diagram-sec" aria-label="Line diagram">
       <div class="scroll" id="scroll"><div class="diagram" id="diagram"></div></div>
       <p class="readout" id="readout"></p>
       <ul class="legend" id="legend"></ul>
@@ -312,7 +328,7 @@ const asked = new URLSearchParams(location.search).get("theme");
 if (asked === "light" || asked === "dark") document.documentElement.dataset.theme = asked;
 const LABEL = { done: "Done", active: "In progress", blocked: "Blocked", todo: "To do" };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const state = { group: "plan", status: new Set(), plan: null, feature: null, q: "", open: null, opener: null, days: DATA.meta.recent_days, readyAll: false, picks: new Set() };
+const state = { group: "plan", status: new Set(), plan: null, feature: null, q: "", open: null, opener: null, days: DATA.meta.recent_days, readyAll: false, picks: new Set(), planQ: "" };
 const MAX_PICKS = 5; // one message to Claude carries at most this number of tasks
 let room = null, canSend = "off", desktop = null, placed = false, mapNarrow = false;
 
@@ -331,7 +347,18 @@ const tasksOf = (id) => DATA.tasks.filter((t) => t.plan === id);
 const count = (list, status) => list.filter((t) => t.status === status).length;
 const line = (id) => "ln" + (planIndex(id) % 8);
 const ready = (t) => t.status === "todo" && !t.wait;
-const stateText = (t) => t.status === "todo" ? (t.wait || "Ready to start") : LABEL[t.status] + (t.status !== "done" && t.wait ? ". " + t.wait : "");
+// A plan id that is a number goes in a pill and in each task key. A plan id that is a file name is too long for both,
+// so a color tick stands for the plan, and the task shows its own number.
+const numbered = (id) => /^\d+$/.test(id);
+const mark = (id) => numbered(id) ? '<span class="pill">' + esc(id) + "</span>" : '<span class="tick" aria-hidden="true"></span>';
+const local = (id) => state.plan === id || !numbered(id);
+const keyText = (t) => local(t.plan) ? t.num : t.key;
+const waitText = (t) => local(t.plan) ? t.wait.split(t.plan + "-").join("") : t.wait;
+const planName = (p) => numbered(p.id) ? p.id + ", " + p.title : p.title;
+const isDone = (p) => tasksOf(p.id).every((t) => t.status === "done");
+// A plan in completed/ is closed, also when its file has a box that nobody ticked.
+const isClosed = (p) => p.state === "completed" || isDone(p);
+const stateText = (t) => t.status === "todo" ? (waitText(t) || "Ready to start") : LABEL[t.status] + (t.status !== "done" && t.wait ? ". " + waitText(t) : "");
 const inPlan = (t) => !state.plan || t.plan === state.plan;
 const dot = (s) => /[.…!?]$/.test(s) ? s : s + ".";
 const sendable = () => ["available", "available_if_summoned", "available_if_opened"].includes(canSend);
@@ -366,40 +393,70 @@ function matches(task) {
   return true;
 }
 function row(task, sub, action, pick) {
-  const under = sub === "plan" ? planOf(task.plan).title : sub === "feature" ? (task.feature || task.phase) : "";
+  const own = sub === "feature" ? (task.feature || task.phase) : "";
+  const under = sub === "plan" || (sub === "feature" && !state.plan && !numbered(task.plan) && (action || task.status === "active")) ? [planOf(task.plan).title, own].filter(Boolean).join(" · ") : own;
   const note = task.status === "todo" && !task.wait ? "" : stateText(task);
   const small = [under, sub === "state" ? "" : note].filter(Boolean).join(" · ");
   const act = !action ? "" : '<button class="btn primary act" data-send="' + esc(task.key) + '">' + icon("send", 14) + "Send to Claude</button>";
   const box = !pick ? "" : '<label class="pk"><input type="checkbox" data-pick="' + esc(task.key) + '" aria-label="' + esc("Select task " + task.key + " for a group send") + '"><span class="box">' + icon("check", 14) + "</span></label>";
   return '<li class="trow ' + line(task.plan) + (task.status === "done" ? " is-done" : "") + (pick ? " has-pk" : "") + '" data-hot="' + esc(task.key) + '">' + box + '<button class="rb" data-key="' + esc(task.key) + '"' +
     (state.open === task.key ? ' aria-current="true"' : "") + ' aria-label="' + esc(task.key + ". " + task.title + ". " + stateText(task)) + '">' + glyph(task.status, !!task.wait) +
-    '<span class="key">' + esc(task.key) + '</span><span class="t">' + esc(task.title) + (small ? "<small>" + esc(small) + "</small>" : "") + '</span><span class="who">' + esc(task.status === "done" ? "" : who(task)) + "</span></button>" + act + "</li>";
+    '<span class="key">' + esc(keyText(task)) + '</span><span class="t">' + esc(task.title) + (small ? "<small>" + esc(small) + "</small>" : "") + '</span><span class="who">' + esc(task.status === "done" ? "" : who(task)) + "</span></button>" + act + "</li>";
 }
 
 function renderTop() {
-  const m = DATA.meta, all = DATA.tasks, done = count(all, "done");
+  const m = DATA.meta, all = DATA.tasks.filter(inPlan), done = count(all, "done"), chosen = state.plan && planOf(state.plan);
   document.title = m.name + " command center";
   $("name").textContent = m.name;
   const current = DATA.plans.find((p) => tasksOf(p.id).some((t) => t.status !== "done"));
   const lead = DATA.gates.length ? DATA.gates.filter((g) => g.passed).length + " of " + some(DATA.gates.length, "gate", "gates") + " passed."
     : DATA.plans.filter((p) => tasksOf(p.id).every((t) => t.status === "done")).length + " of " + some(DATA.plans.length, "plan is", "plans are") + " complete.";
-  $("now").textContent = lead + " " + (current ? "The project is in plan " + current.id + ", " + current.title + "." : "Every plan is complete.");
+  $("now").textContent = chosen ? done + " of " + some(all.length, "task is", "tasks are") + " done in " + dot(chosen.title)
+    : lead + " " + (!current ? "Every plan is complete." : numbered(current.id) ? "The project is in plan " + planName(current) + "." : some(DATA.plans.filter((p) => !isClosed(p)).length, "plan has", "plans have") + " open work.");
   const can = all.filter(ready).length, stuck = count(all, "blocked"), going = count(all, "active");
-  $("sub").textContent = done + " of " + some(all.length, "task is", "tasks are") + " done. " + (going ? some(going, "task is", "tasks are") + " in progress. " : "") +
-    (can ? some(can, "task is", "tasks are") + " ready to start." : "No task is ready to start.") + (stuck ? " " + some(stuck, "task is", "tasks are") + " blocked." : "");
+  const waiting = all.filter((t) => t.status === "todo" && t.wait).length;
+  $("sub").textContent = (chosen ? "" : done + " of " + some(all.length, "task is", "tasks are") + " done. ") + (going ? some(going, "task is", "tasks are") + " in progress. " : "") +
+    (can ? some(can, "task is", "tasks are") + " ready to start." : "No task is ready to start.") + (chosen && waiting ? " " + some(waiting, "task waits.", "tasks wait.") : "") + (stuck ? " " + some(stuck, "task is", "tasks are") + " blocked." : "");
   $("stamp").innerHTML = "Built " + esc(fullDay(m.generated)) + (m.commit ? "<br>from " + esc(m.branch) + " at " + esc(m.commit) : "");
   $("filter").hidden = !state.plan;
-  if (state.plan) $("filter").innerHTML = "This page shows plan <b>" + esc(state.plan) + "</b>, " + esc(planOf(state.plan).title) + '. <button data-clear="plan">Show all plans</button>';
+  if (chosen) $("filter").innerHTML = "This page shows one plan, <b>" + esc(chosen.file.split("/").pop()) + '</b>. <button data-clear="plan">Show all plans</button>';
   $("foot").textContent = "This page shows only what the repository files record. Sources: docs/exec-plans, docs/exec-plans/tech-debt-tracker.md, docs/QUALITY_SCORE.md" +
     (m.extension ? ", " + m.extension : "") + ", and the git history. To change a status, change the plan file and build the page again.";
-  $("lines").innerHTML = DATA.plans.map((p) => {
-    const list = tasksOf(p.id), d = count(list, "done");
-    const sub = d === list.length ? "Complete" + (p.completed_on ? " · " + day(p.completed_on) : "") : p.wait ? p.wait : d + " of " + some(list.length, "task", "tasks") + " done";
-    return '<li><button class="ln ' + line(p.id) + '" data-plan="' + esc(p.id) + '" aria-pressed="' + (state.plan === p.id) + '" aria-label="' + esc("Plan " + p.id + ": " + p.title + ". " + sub) + '"><span class="pill">' + esc(p.id) + '</span><span>' + esc(p.title) + "<small>" + esc(sub) + "</small></span></button></li>";
-  }).join("");
+  renderChooser();
   $("legend").innerHTML = [[glyph("done"), "Done"], [glyph("active"), "In progress"], [glyph("todo"), "Ready"], [glyph("todo", true), "Waits"], [glyph("blocked"), "Blocked"]]
     .concat(DATA.gates.length ? [['<i class="lknob"></i>', "Gate"]] : [], DATA.plans.some((p) => p.wait) ? [['<i class="dash"></i>', "Plan that waits"]] : [])
     .map((x) => "<li>" + x[0] + x[1] + "</li>").join("");
+}
+// The chooser lists every plan. More than 8 plans get a search box, and the complete plans fold under one heading.
+function renderChooser() {
+  const list = $("lines"), many = DATA.plans.length > 8, fold = list.querySelector("details"), was = fold && fold.open;
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.plan : undefined;
+  const item = (p) => {
+    const tasks = tasksOf(p.id), d = count(tasks, "done");
+    const sub = d === tasks.length ? "Complete" + (p.completed_on ? " · " + day(p.completed_on) : "") : p.wait ? p.wait : d + " of " + some(tasks.length, "task", "tasks") + " done";
+    return '<li><button class="ln ' + line(p.id) + '" data-plan="' + esc(p.id) + '" aria-pressed="' + (state.plan === p.id) + '" aria-label="' + esc("Plan " + planName(p) + ". " + sub) + '">' + mark(p.id) + "<span>" + esc(p.title) + "<small>" + esc(sub) + "</small></span></button></li>";
+  };
+  const words = state.planQ.split(/\s+/).filter(Boolean);
+  const hits = DATA.plans.filter((p) => { const text = (p.id + " " + p.title).toLowerCase(); return words.every((w) => text.includes(w)); });
+  const every = words.length ? "" : '<ul><li><button class="ln" data-plan="" aria-pressed="' + !state.plan + '"><span class="tick all" aria-hidden="true"></span><span>All plans<small>' + some(DATA.plans.length, "plan", "plans") + "</small></span></button></li></ul>";
+  const open = hits.filter((p) => !isClosed(p)), done = hits.filter(isClosed);
+  $("finder").hidden = !many;
+  list.innerHTML = every + (!many ? "<ul>" + hits.map(item).join("") + "</ul>"
+    : !hits.length ? '<p class="lines-none">No plan matches this search.</p>'
+    : (open.length ? '<h2 class="lines-h">Open · ' + open.length + "</h2><ul>" + open.map(item).join("") + "</ul>" : "") +
+      (done.length ? '<details class="lines-more"' + (was || words.length || done.some((p) => p.id === state.plan) ? " open" : "") + "><summary>Complete · " + done.length + "</summary><ul>" + done.map(item).join("") + "</ul></details>" : ""));
+  $("choose").innerHTML = "<span>" + esc(state.plan ? planOf(state.plan).title : "All plans") + "</span>" + icon("chevron", 14);
+  $("choose").setAttribute("aria-label", "Choose a plan. The page shows " + (state.plan ? planOf(state.plan).title : "all plans"));
+  if (focused !== undefined) for (const el of list.querySelectorAll("[data-plan]")) if (el.dataset.plan === focused) el.focus({ preventScroll: true });
+}
+function showChooser(open) { document.querySelector(".rail").classList.toggle("choosing", open); $("choose").setAttribute("aria-expanded", String(open)); }
+// The plan in the address lets a reader share or reload a view. A page that cannot change its address still works.
+function choosePlan(id) {
+  state.plan = id || null; state.readyAll = false; placed = false;
+  if (state.feature && !DATA.tasks.some((t) => inPlan(t) && t.feature === state.feature)) state.feature = null;
+  location.hash = encodeURIComponent(state.plan || "all-plans");
+  if (state.open && state.plan && DATA.tasks.find((t) => t.key === state.open).plan !== state.plan) closePanel();
+  render(); renderCounts();
 }
 function shownPlans() {
   const done = DATA.plans.filter((p) => tasksOf(p.id).every((t) => t.status === "done"));
@@ -407,39 +464,46 @@ function shownPlans() {
   const keep = done.slice(-2), plans = DATA.plans.filter((p) => !done.includes(p) || keep.includes(p));
   return { plans, hidden: DATA.plans.length - plans.length };
 }
+// The parts of the diagram: each plan, or each phase of the chosen plan.
+function segments() {
+  if (!state.plan) return shownPlans().plans.map((p) => ({ plan: p, tasks: tasksOf(p.id), title: p.title, name: mark(p.id), gate: DATA.gates.find((g) => g.after_plan === p.id), roomy: false }));
+  const plan = planOf(state.plan), out = [];
+  for (const t of tasksOf(plan.id)) { if (!out.length || out[out.length - 1].title !== (t.phase || plan.title)) out.push({ plan, tasks: [], title: t.phase || plan.title, name: "", roomy: true }); out[out.length - 1].tasks.push(t); }
+  if (out.length) out[out.length - 1].gate = DATA.gates.find((g) => g.after_plan === plan.id);
+  return out;
+}
 function renderDiagram() {
-  const shown = shownPlans(), nextGate = DATA.gates.find((g) => !g.passed);
-  const tabStop = (DATA.tasks.find((t) => t.status !== "done") || DATA.tasks[0] || {}).key;
-  let html = shown.hidden ? '<div class="stub"><span class="stub-t">' + some(shown.hidden, "earlier plan is", "earlier plans are") + ' complete</span><span class="bar"></span></div>' : "";
-  html += shown.plans.map((plan, i) => {
-    const list = tasksOf(plan.id), n = list.length, d = count(list, "done"), dense = n > 16;
-    const gate = DATA.gates.find((g) => g.after_plan === plan.id);
+  const parts = segments(), hidden = state.plan ? 0 : shownPlans().hidden, nextGate = DATA.gates.find((g) => !g.passed);
+  const seen = parts.flatMap((s) => s.tasks), tabStop = (seen.find((t) => t.status !== "done") || seen[0] || {}).key;
+  let html = hidden ? '<div class="stub"><span class="stub-t">' + some(hidden, "earlier plan is", "earlier plans are") + ' complete</span><span class="bar"></span></div>' : "";
+  html += parts.map((part, i) => {
+    const plan = part.plan, list = part.tasks, gate = part.gate, n = list.length, d = count(list, "done"), dense = n > (part.roomy ? 40 : 16);
     const toGo = gate ? DATA.tasks.filter((t) => planIndex(t.plan) <= planIndex(plan.id) && t.status !== "done").length : 0;
     const stops = dense ? '<span class="fill" style="width:' + (100 * d / n) + '%"></span>' : list.map((t, k) =>
       '<button class="stop" style="left:' + (100 * (k + 1) / (n + 1)) + '%" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '" data-stop tabindex="' + (t.key === tabStop ? 0 : -1) + '"' +
       (state.open === t.key ? ' aria-current="true"' : "") + ' aria-label="' + esc(t.key + ". " + t.title + ". " + stateText(t)) + '">' + glyph(t.status, !!t.wait && !plan.wait) + "</button>").join("");
     const station = gate ? '<span class="station ' + (gate.passed ? "passed" : gate === nextGate ? "next" : "") + '"><span class="knob"></span><span class="st-label"><b>Gate ' + esc(gate.id) + "</b> " + esc(gate.name) +
       "<small>" + (gate.passed ? "Passed " + esc(day(gate.date)) : gate === nextGate ? some(toGo, "task", "tasks") + " to go" : "Not reached") + "</small></span></span>"
-      : i === shown.plans.length - 1 ? '<span class="station end"><span class="knob"></span></span>' : "";
-    return '<div class="seg ' + line(plan.id) + (plan.wait ? " waits" : "") + (dense ? " dense" : "") + (state.plan && state.plan !== plan.id ? " dim" : "") +
-      '" style="flex:' + (Math.max(3, Math.min(n, 12)) * (d === n ? 0.7 : 1)) + ' 1 0" data-seg="' + esc(plan.id) + '">' +
-      '<button class="seg-name" data-plan="' + esc(plan.id) + '" aria-pressed="' + (state.plan === plan.id) + '"><span class="pill">' + esc(plan.id) + '</span><span class="sn"><span>' + esc(plan.title) + "</span><small>" +
-      esc(d === n ? "Complete" : d + " of " + n + " done") + "</small></span></button>" +
+      : i === parts.length - 1 ? '<span class="station end"><span class="knob"></span></span>' : "";
+    return '<div class="seg ' + line(plan.id) + (plan.wait ? " waits" : "") + (dense ? " dense" : "") +
+      '" style="flex:' + (part.roomy ? Math.max(3, n) : Math.max(3, Math.min(n, 12)) * (d === n ? 0.7 : 1)) + " 1 0" + (part.roomy && !dense ? ";min-width:" + Math.max(150, (n + 1) * 27) + "px" : "") + '" data-seg="' + i + '">' +
+      (part.roomy ? '<div class="seg-name solo">' : '<button class="seg-name" data-plan="' + esc(plan.id) + '" aria-pressed="false">' + part.name) + '<span class="sn"><span>' + esc(part.title) + "</span><small>" +
+      esc(d === n ? "Complete" : d + " of " + n + " done") + "</small></span>" + (part.roomy ? "</div>" : "</button>") +
       '<div class="track"><span class="bar"></span>' + stops + station + "</div></div>";
   }).join("");
   const dia = $("diagram");
-  dia.style.setProperty("--segs", shown.plans.length);
+  dia.style.setProperty("--segs", parts.length);
   dia.innerHTML = html + '<div class="here" id="here" hidden><span>You are here</span></div>';
   placeHere();
 }
-// The marker stands at the last finished stop of the first plan that has open work.
+// The marker stands at the last finished stop of the first part that has open work.
 function placeHere() {
   const dia = $("diagram"), here = $("here"), box = dia.getBoundingClientRect();
   if (!here || !box.width) return;
-  const current = DATA.plans.find((p) => tasksOf(p.id).some((t) => t.status !== "done"));
-  const segs = dia.querySelectorAll(".seg"), seg = current ? dia.querySelector('[data-seg="' + CSS.escape(current.id) + '"]') : segs[segs.length - 1];
+  const parts = segments(), at = parts.findIndex((s) => s.tasks.some((t) => t.status !== "done")), current = parts[at];
+  const segs = dia.querySelectorAll(".seg"), seg = segs[current ? at : segs.length - 1];
   if (!seg) return;
-  const track = seg.querySelector(".track").getBoundingClientRect(), list = current ? tasksOf(current.id) : [];
+  const track = seg.querySelector(".track").getBoundingClientRect(), list = current ? current.tasks : [];
   const last = list.map((t) => t.status).lastIndexOf("done"), n = list.length;
   const frac = !current ? 1 : last < 0 ? 0 : seg.classList.contains("dense") ? count(list, "done") / n : (last + 1) / (n + 1);
   const x = track.left - box.left + track.width * frac;
@@ -453,7 +517,8 @@ function placeHere() {
   requestAnimationFrame(() => { here.classList.add("go"); here.style.transform = "translateX(" + x + "px)"; });
 }
 function renderReady() {
-  const list = DATA.tasks.filter(ready).filter(inPlan), going = DATA.tasks.filter((t) => t.status === "active").filter(inPlan);
+  // A box that nobody ticked in a completed plan comes after the work of the open plans.
+  const list = DATA.tasks.filter(ready).filter(inPlan).sort((a, b) => isClosed(planOf(a.plan)) - isClosed(planOf(b.plan))), going = DATA.tasks.filter((t) => t.status === "active").filter(inPlan);
   $("going").hidden = !going.length;
   $("going").innerHTML = going.length ? "<h3>In progress</h3>" + '<ul class="rows">' + going.map((t) => row(t, "feature")).join("") + "</ul><h3>Ready</h3>" : "";
   const shown = state.readyAll ? list : list.slice(0, 6), next = DATA.gates.find((g) => !g.passed);
@@ -462,7 +527,7 @@ function renderReady() {
     (group ? " Select up to " + MAX_PICKS + " tasks to send them as one message." : "") : "";
   $("ready").innerHTML = list.length ? '<ul class="rows">' + shown.map((t) => row(t, "feature", true, group)).join("") + "</ul>" +
       (list.length > shown.length ? '<button class="more" data-ready-all>Show all ' + list.length + " ready tasks</button>" : "")
-    : state.plan ? '<div class="blank">No task of plan ' + esc(state.plan) + " is ready to start." + (planOf(state.plan).wait ? " " + esc(dot(planOf(state.plan).wait)) : "") + "</div>"
+    : state.plan ? '<div class="blank">No task of this plan is ready to start.' + (planOf(state.plan).wait ? " " + esc(dot(planOf(state.plan).wait)) : "") + "</div>"
     : '<div class="blank">No task is ready to start.' + (DATA.tasks.every((t) => t.status === "done") ? " Every task is done." : next ? " Open work waits for gate " + esc(next.id) + (next.name ? ", " + esc(next.name) : "") + "." : " See the waiting list.") + "</div>";
   // A pick that the view does not show is dropped, so the bar never sends a task that the reader cannot see or change.
   const seen = new Set(group ? shown.map((t) => t.key) : []);
@@ -483,7 +548,7 @@ function renderBatch() {
   if (!n) { bar.innerHTML = ""; $("pick-live").textContent = ""; return; }
   const job = jobOf(tasks);
   const hint = n === MAX_PICKS ? "This is the limit of one message. Clear a task to select a different one." : n === 1 ? "Select one more task to make a group." : "Claude gets these tasks in one message.";
-  const keys = tasks.map((t) => t.key).join(", ");
+  const keys = tasks.map(keyText).join(", ");
   // The bar is drawn again on each change. The live region stays in place, so a screen reader announces the new count.
   $("pick-live").textContent = n + " of " + MAX_PICKS + " selected: " + keys + ". " + hint;
   const cut = { full: "", over: "The data of these tasks is over the size limit of one message, so the page cannot send them. Copy the prompt, or select fewer tasks.",
@@ -504,14 +569,15 @@ function firstAndRest(items, shown) {
 function renderRisk() {
   let html = "";
   const blocked = DATA.tasks.filter((t) => t.status === "blocked").filter(inPlan);
-  if (blocked.length) html += "<h3>Blocked</h3>" + blocked.map((t) => '<button class="li" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"><b>' + esc(t.key) + "</b><span>" + esc(t.title) + "</span></button>").join("");
+  if (blocked.length) html += "<h3>Blocked</h3>" + blocked.map((t) => '<button class="li" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"><b>' + esc(keyText(t)) + "</b><span>" + esc(t.title) + "</span></button>").join("");
   const waits = DATA.plans.filter((p) => p.wait && (!state.plan || p.id === state.plan)).map((p) => { const n = tasksOf(p.id).filter((t) => t.status !== "done").length;
-    return n ? '<button class="li" data-plan="' + esc(p.id) + '" data-jump><b>' + esc(p.id) + "</b><span>" + esc(p.title) + ": " + some(n, "task", "tasks") + ". " + esc(dot(p.wait)) + "</span></button>" : ""; })
-    .concat(DATA.tasks.filter((t) => t.wait && !planOf(t.plan).wait).filter(inPlan).map((t) => '<button class="li" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"><b>' + esc(t.key) + "</b><span>" + esc(dot(t.title)) + " " + esc(dot(t.wait)) + "</span></button>")).filter(Boolean);
+    return n ? '<button class="li" data-plan="' + esc(p.id) + '" data-jump><b>' + (numbered(p.id) ? esc(p.id) : mark(p.id)) + "</b><span>" + esc(p.title) + ": " + some(n, "task", "tasks") + ". " + esc(dot(p.wait)) + "</span></button>" : ""; })
+    .concat(DATA.tasks.filter((t) => t.wait && !planOf(t.plan).wait).filter(inPlan).map((t) => '<button class="li" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"><b>' + esc(keyText(t)) + "</b><span>" + esc(dot(t.title)) + " " + esc(dot(waitText(t))) + "</span></button>")).filter(Boolean);
   if (waits.length) html += "<h3>Waiting</h3>" + firstAndRest(waits, 5);
-  if (DATA.debt.length) html += "<h3>Open debt · " + DATA.debt.length + "</h3>" + firstAndRest(DATA.debt.map((d) => '<div class="li"><b>' + esc(d.id) + "</b><span>" + esc(d.gap) + "</span></div>"), 3);
-  if (DATA.quality.length) html += "<h3>Quality evidence gaps · " + DATA.quality.length + "</h3>" + firstAndRest(DATA.quality.map((q) => '<div class="li" style="grid-template-columns:minmax(0,1fr)"><span><b>' + esc(q.area) + ".</b> " + esc(q.note) + "</span></div>"), 3);
-  $("risk").innerHTML = html || '<div class="blank">Nothing waits, and no risk is recorded.</div>';
+  // Debt and quality gaps belong to the repository, not to one plan.
+  if (DATA.debt.length && !state.plan) html += "<h3>Open debt · " + DATA.debt.length + "</h3>" + firstAndRest(DATA.debt.map((d) => '<div class="li"><b>' + esc(d.id) + "</b><span>" + esc(d.gap) + "</span></div>"), 3);
+  if (DATA.quality.length && !state.plan) html += "<h3>Quality evidence gaps · " + DATA.quality.length + "</h3>" + firstAndRest(DATA.quality.map((q) => '<div class="li" style="grid-template-columns:minmax(0,1fr)"><span><b>' + esc(q.area) + ".</b> " + esc(q.note) + "</span></div>"), 3);
+  $("risk").innerHTML = html || '<div class="blank">Nothing waits' + (state.plan ? " in this plan" : ", and no risk is recorded") + '.</div>';
 }
 function renderChanges() {
   const options = [7, 14, 30].concat([7, 14, 30].includes(DATA.meta.recent_days) ? [] : [DATA.meta.recent_days]).sort((a, b) => a - b);
@@ -519,15 +585,17 @@ function renderChanges() {
   const from = new Date(DATA.meta.generated + "T00:00:00Z"); from.setUTCDate(from.getUTCDate() - state.days);
   const floor = state.days ? from.toISOString().slice(0, 10) : "";
   const planOfChange = (c) => c.plan || (c.key ? (DATA.tasks.find((t) => t.key === c.key) || {}).plan : c.gate ? (DATA.gates.find((g) => g.id === c.gate) || {}).after_plan : null);
-  const list = DATA.changes.filter((c) => c.date >= floor && (!state.plan || planOfChange(c) === state.plan));
+  const list = DATA.changes.filter((c) => c.date >= floor && (!state.plan || planOfChange(c) === state.plan || (c.plans || []).includes(state.plan)));
   const items = list.map((c) => { const inner = "<b>" + esc(day(c.date)) + "</b><span>" + esc(c.text) + (c.commit ? ' <span class="c">' + esc(c.commit) + "</span>" : "") + "</span>";
     return c.key ? '<button class="li" data-key="' + esc(c.key) + '" data-hot="' + esc(c.key) + '">' + inner + "</button>" : '<div class="li">' + inner + "</div>"; });
   $("changes").innerHTML = items.length ? firstAndRest(items, 8)
-    : '<div class="blank">No change is recorded in this period.' + (DATA.changes.length ? " The last recorded change was on " + esc(fullDay(DATA.changes[0].date)) + "." : "") + "</div>";
+    : '<div class="blank">No change is recorded in this period.' + (DATA.changes.length && !state.plan ? " The last recorded change was on " + esc(fullDay(DATA.changes[0].date)) + "." : "") + "</div>";
 }
 function renderCounts() {
-  const all = DATA.tasks, plansDone = DATA.plans.filter((p) => tasksOf(p.id).every((t) => t.status === "done")).length, ext = DATA.meta.extension;
-  const rows = [["Tasks done", count(all, "done"), all.length, "docs/exec-plans"], ["Plans complete", plansDone, DATA.plans.length, "docs/exec-plans"]]
+  const all = DATA.tasks.filter(inPlan), plansDone = DATA.plans.filter((p) => tasksOf(p.id).every((t) => t.status === "done")).length, ext = DATA.meta.extension;
+  const rows = state.plan ? [["Tasks done", count(all, "done"), all.length, planOf(state.plan).file], ["Ready to start", all.filter(ready).length, null, planOf(state.plan).file],
+      ["Waiting", all.filter((t) => t.status === "todo" && t.wait).length, null, ext || planOf(state.plan).file], ["Blocked", count(all, "blocked"), null, planOf(state.plan).file]]
+    : [["Tasks done", count(all, "done"), all.length, "docs/exec-plans"], ["Plans complete", plansDone, DATA.plans.length, "docs/exec-plans"]]
     .concat(DATA.gates.length ? [["Gates passed", DATA.gates.filter((g) => g.passed).length, DATA.gates.length, ext]] : [])
     .concat(DATA.counters.map((c) => [c.label + (c.note ? ". " + c.note : ""), c.value, c.total, c.source || ext]))
     .concat([["Open debt items", DATA.debt.length, null, "docs/exec-plans/tech-debt-tracker.md"], ["Quality evidence gaps", DATA.quality.length, null, "docs/QUALITY_SCORE.md"]]);
@@ -538,21 +606,22 @@ function renderCounts() {
 function renderMap() {
   $("map-sec").hidden = !DATA.features.length;
   if (!DATA.features.length) return;
+  const plans = DATA.plans.filter((p) => !state.plan || p.id === state.plan), tasks = DATA.tasks.filter(inPlan);
   const cell = (t) => '<button class="m ' + line(t.plan) + '" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"' + (state.open === t.key ? ' aria-current="true"' : "") +
     ' aria-label="' + esc(t.key + ". " + t.title + ". " + stateText(t)) + '">' + glyph(t.status, !!t.wait) + "</button>";
   mapNarrow = $("main").clientWidth < 600;
   if (mapNarrow) { // a narrow screen has no room for one column per plan: each feature shows its tasks of all plans in one row
     $("map").innerHTML = '<thead><tr><th scope="col" class="quiet small">Feature</th><th scope="col" class="quiet small">Tasks, in plan order</th></tr></thead><tbody>' +
-      DATA.features.map((feature) => { const mine = DATA.tasks.filter((t) => t.feature === feature);
+      DATA.features.map((feature) => { const mine = tasks.filter((t) => t.feature === feature);
         return mine.length ? "<tr" + (state.feature === feature ? ' aria-selected="true"' : "") + '><th scope="row"><button data-feature="' + esc(feature) + '">' + esc(feature) + '</button></th><td><div class="marks wrap-marks">' + mine.map(cell).join("") + "</div></td></tr>" : ""; }).join("") + "</tbody>";
     return;
   }
-  let html = '<thead><tr><th scope="col" class="quiet small">Feature</th>' + DATA.plans.map((p) =>
-    '<th scope="col" class="' + line(p.id) + '"' + (state.plan === p.id ? ' aria-selected="true"' : "") + '><button data-plan="' + esc(p.id) + '" title="' + esc(p.title) + '"><span class="pill">' + esc(p.id) + "</span></button></th>").join("") + "</tr></thead><tbody>";
+  let html = '<thead><tr><th scope="col" class="quiet small">Feature</th>' + plans.map((p) =>
+    '<th scope="col" class="' + line(p.id) + '"' + (state.plan === p.id ? ' aria-selected="true"' : "") + '><button data-plan="' + esc(p.id) + '" title="' + esc(p.title) + '" aria-label="' + esc(p.title) + '">' + mark(p.id) + "</button></th>").join("") + "</tr></thead><tbody>";
   for (const feature of DATA.features) {
-    const mine = DATA.tasks.filter((t) => t.feature === feature);
+    const mine = tasks.filter((t) => t.feature === feature);
     if (!mine.length) continue;
-    html += "<tr" + (state.feature === feature ? ' aria-selected="true"' : "") + '><th scope="row"><button data-feature="' + esc(feature) + '">' + esc(feature) + "</button></th>" + DATA.plans.map((p) =>
+    html += "<tr" + (state.feature === feature ? ' aria-selected="true"' : "") + '><th scope="row"><button data-feature="' + esc(feature) + '">' + esc(feature) + "</button></th>" + plans.map((p) =>
       '<td class="' + line(p.id) + '"><div class="marks">' + mine.filter((t) => t.plan === p.id).map((t) =>
         '<button class="m" data-key="' + esc(t.key) + '" data-hot="' + esc(t.key) + '"' + (state.open === t.key ? ' aria-current="true"' : "") + ' aria-label="' + esc(t.key + ". " + t.title + ". " + stateText(t)) + '">' + glyph(t.status, !!t.wait) + "</button>").join("") + "</div></td>").join("") + "</tr>";
   }
@@ -561,20 +630,21 @@ function renderMap() {
 function renderList() {
   $("groups").hidden = !DATA.features.length;
   for (const b of $("groups").children) b.setAttribute("aria-pressed", String(b.dataset.group === state.group));
-  $("picks").innerHTML = Object.keys(LABEL).map((s) => '<button class="pick" data-status="' + s + '" aria-pressed="' + state.status.has(s) + '">' + glyph(s, false, 16) + LABEL[s] + " <span>" + count(DATA.tasks, s) + "</span></button>").join("");
+  $("picks").innerHTML = Object.keys(LABEL).map((s) => '<button class="pick" data-status="' + s + '" aria-pressed="' + state.status.has(s) + '">' + glyph(s, false, 16) + LABEL[s] + " <span>" + count(DATA.tasks.filter(inPlan), s) + "</span></button>").join("");
   const tokens = [];
-  if (state.plan) tokens.push(["plan", "Plan " + state.plan + ": " + planOf(state.plan).title]);
   if (state.feature) tokens.push(["feature", "Feature: " + state.feature]);
   $("tokens").hidden = !tokens.length;
   $("tokens").innerHTML = tokens.map((t) => '<span class="token">' + esc(t[1]) + '<button data-clear="' + t[0] + '" aria-label="Remove this filter">' + icon("close", 12) + "</button></span>").join("");
   const shown = DATA.tasks.filter(matches);
   if (!shown.length) { $("list").innerHTML = '<div class="blank">No task matches these filters. <button class="more" data-clear="all">Clear the filters</button></div>'; return; }
-  const groups = state.group === "plan" || !DATA.features.length
-    ? DATA.plans.map((p) => ['<span class="pill">' + esc(p.id) + "</span><h3>" + esc(p.title) + "</h3>" + (p.wait ? '<span class="quiet small">' + esc(p.wait) + "</span>" : ""), shown.filter((t) => t.plan === p.id), tasksOf(p.id), " lined " + line(p.id)])
-    : DATA.features.map((f) => ["<h3>" + esc(f) + "</h3>", shown.filter((t) => t.feature === f), DATA.tasks.filter((t) => t.feature === f)]);
+  const byPlan = state.group === "plan" || !DATA.features.length;
+  const groups = byPlan && state.plan
+    ? segments().map((s) => ["<h3>" + esc(s.title) + "</h3>", shown.filter((t) => s.tasks.includes(t)), s.tasks, " lined " + line(state.plan)])
+    : byPlan ? DATA.plans.map((p) => [mark(p.id) + "<h3>" + esc(p.title) + "</h3>" + (p.wait ? '<span class="quiet small">' + esc(p.wait) + "</span>" : ""), shown.filter((t) => t.plan === p.id), tasksOf(p.id), " lined " + line(p.id)])
+    : DATA.features.map((f) => ["<h3>" + esc(f) + "</h3>", shown.filter((t) => t.feature === f), DATA.tasks.filter((t) => inPlan(t) && t.feature === f)]);
   $("list").innerHTML = groups.filter((g) => g[1].length).map((g) =>
     '<div class="group' + (g[3] || "") + '"><header>' + g[0] + '<span class="n">' + count(g[2], "done") + " of " + g[2].length + ' done</span></header><ul class="rows">' +
-    g[1].map((t) => row(t, state.group === "plan" || !DATA.features.length ? "feature" : "plan")).join("") + "</ul></div>").join("");
+    g[1].map((t) => row(t, !byPlan ? "plan" : state.plan && !t.feature ? "phase" : "feature")).join("") + "</ul></div>").join("");
 }
 
 // Text from repository files goes in as one line inside quotes, so it cannot add a section of its own to the prompt.
@@ -684,7 +754,7 @@ function renderPanel() {
   if (!task) { panel.hidden = true; if (state.opener && document.contains(state.opener)) state.opener.focus(); state.opener = null; return; }
   for (const el of document.querySelectorAll("[data-key]")) if (el.dataset.key === task.key && !el.classList.contains("li")) el.setAttribute("aria-current", "true");
   const plan = planOf(task.plan), done = task.status === "done", can = sendable();
-  let html = '<div class="head"><div><h2 id="panel-title" tabindex="-1">' + esc(task.title) + '</h2><p class="where ' + line(task.plan) + '"><span class="pill">' + esc(task.plan) + "</span><span>Task " + esc(task.num) +
+  let html = '<div class="head"><div><h2 id="panel-title" tabindex="-1">' + esc(task.title) + '</h2><p class="where ' + line(task.plan) + '">' + mark(task.plan) + "<span>Task " + esc(task.num) +
     (task.feature ? " · " + esc(task.feature) : task.phase ? " · " + esc(task.phase) : "") + " · " + esc(plan.title) + '</span></p></div><button class="close" id="close" aria-label="Close the task">' + icon("close", 16) + "</button></div>" +
     '<div class="state ' + line(task.plan) + '">' + glyph(task.status, !!task.wait, 20) + esc(stateText(task)) + (task.done_date ? " on " + esc(fullDay(task.done_date)) : "") + "</div>" +
     '<dl class="facts"><div><dt>Task</dt><dd>' + rich(task.text) + "</dd></div>" +
@@ -695,7 +765,7 @@ function renderPanel() {
     '<div><dt>Plan file</dt><dd class="small">' + esc(plan.file) + "</dd></div></dl>";
   if (done) html += '<div class="hand"><p class="quiet small">This task is done. The plan file holds the commands and results.</p></div>';
   else html += '<div class="hand"><h3>Hand off to Claude</h3>' +
-    (task.wait ? '<p class="caution">This task cannot start yet. ' + esc(dot(task.wait)) + " The handoff tells the session to ask you before it changes code.</p>"
+    (task.wait ? '<p class="caution">This task cannot start yet. ' + esc(dot(waitText(task))) + " The handoff tells the session to ask you before it changes code.</p>"
       : task.status === "active" ? '<p class="caution">The plan file records this task as in progress. Another session can have it.</p>' : "") +
     '<div class="acts"><button class="btn primary" id="send">' + icon("send", 14) + 'Send to Claude</button><button class="btn" id="copy">' + icon("copy", 14) + "Copy handoff prompt</button></div>" +
     '<p class="msg" id="msg" role="status">' + (can ? "Claude shows you the task and asks you to confirm before it starts." : "Send works in the Claude app beside a session. In this view, both buttons copy the prompt.") + "</p>" +
@@ -722,7 +792,7 @@ function render() { renderTop(); renderDiagram(); renderReady(); renderRisk(); r
 function hot(key) {
   for (const el of document.querySelectorAll(".is-hot")) el.classList.remove("is-hot");
   const task = key && DATA.tasks.find((t) => t.key === key);
-  $("readout").innerHTML = task ? "<b>" + esc(task.key) + "</b> " + esc(task.title) + " · " + esc(stateText(task)) : "Select a stop to read its task.";
+  $("readout").innerHTML = task ? "<b>" + esc(keyText(task)) + "</b> " + esc(task.title) + " · " + esc(stateText(task)) : "Select a stop to read its task.";
   if (task) for (const el of document.querySelectorAll("[data-hot]")) if (el.dataset.hot === key) el.classList.add("is-hot");
 }
 
@@ -743,12 +813,13 @@ document.addEventListener("click", (event) => {
   if (hit("ready-all")) { state.readyAll = true; renderReady(); return; }
   if ((el = hit("clear"))) {
     const what = el.dataset.clear;
-    if (what === "plan" || what === "all") state.plan = null;
+    if (what === "plan") { choosePlan(null); return; }
     if (what === "feature" || what === "all") state.feature = null;
     if (what === "all") { state.status.clear(); state.q = ""; $("q").value = ""; }
     render(); return;
   }
-  if ((el = hit("plan"))) { const jump = el.hasAttribute("data-jump"); state.plan = !jump && state.plan === el.dataset.plan ? null : el.dataset.plan; render(); if (jump) $("all").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
+  if (event.target.closest("#choose")) { const open = $("choose").getAttribute("aria-expanded") !== "true"; showChooser(open); if (open && !$("finder").hidden) $("plan-q").focus(); return; }
+  if ((el = hit("plan"))) { const jump = el.hasAttribute("data-jump"), strip = $("choose").offsetParent && $("lines").contains(el); choosePlan(el.dataset.plan); if (strip) { showChooser(false); $("choose").focus(); } if (jump) $("all").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); return; }
   if ((el = hit("feature"))) { state.feature = state.feature === el.dataset.feature ? null : el.dataset.feature; state.group = "feature"; render(); return; }
   if ((el = hit("status"))) { const s = el.dataset.status; if (state.status.has(s)) state.status.delete(s); else state.status.add(s); renderList(); return; }
   if ((el = hit("group"))) { state.group = el.dataset.group; renderList(); }
@@ -761,6 +832,7 @@ document.addEventListener("change", (event) => {
   syncPicks();
 });
 document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.querySelector(".rail.choosing")) { showChooser(false); $("choose").focus(); return; }
   if (event.key === "Escape" && state.open) { closePanel(); return; }
   const stop = event.target.closest && event.target.closest("[data-stop]");
   if (!stop || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -771,18 +843,27 @@ document.addEventListener("keydown", (event) => {
 for (const type of ["mouseover", "focusin"]) document.addEventListener(type, (event) => { const el = event.target.closest && event.target.closest("[data-hot]"); if (el) hot(el.dataset.hot); });
 for (const type of ["mouseout", "focusout"]) document.addEventListener(type, (event) => { const el = event.target.closest && event.target.closest("[data-hot]"); if (el && !(event.relatedTarget && el.contains(event.relatedTarget))) hot(null); });
 $("q").addEventListener("input", (event) => { state.q = event.target.value.trim().toLowerCase(); renderList(); });
+$("plan-q").addEventListener("input", (event) => { state.planQ = event.target.value.trim().toLowerCase(); renderChooser(); });
 $("window").addEventListener("change", (event) => { state.days = Number(event.target.value); renderChanges(); });
 if (window.ResizeObserver) new ResizeObserver(() => { placeHere(); if (($("main").clientWidth < 600) !== mapNarrow) renderMap(); }).observe($("diagram"));
 
-render(); renderCounts(); hot(null);
-// A link that ends in #task=<key> opens that task.
+// A link that ends in #<plan id> opens that plan, and #all-plans opens all plans. A link that ends in #task=<key> opens
+// that task and its plan. Without a link, the page opens on the default plan of the extension file. A Claude artifact
+// passes only a plain name from its address to the page, so a plan link has no other form.
 function fromHash() {
-  if (!location.hash.startsWith("#task=")) return;
-  let key = "";
-  try { key = decodeURIComponent(location.hash.slice(6)); } catch (error) { return; }
-  if (DATA.tasks.some((t) => t.key === key)) openTask(key);
+  let value = "";
+  try { value = decodeURIComponent(location.hash.slice(1)); } catch (error) { return; }
+  const task = value.startsWith("task=") && DATA.tasks.find((t) => t.key === value.slice(5));
+  const plan = task ? (state.plan ? task.plan : null) : value === "all-plans" ? null : value;
+  if (!value || plan !== null && !planOf(plan)) return;
+  if (plan !== state.plan) { state.plan = plan; placed = false; if (!task && state.open) closePanel(); render(); renderCounts(); }
+  if (task) openTask(task.key);
 }
+state.plan = DATA.meta.default_plan || null;
+render(); renderCounts(); hot(null);
 window.addEventListener("hashchange", fromHash); fromHash();
+if (state.plan) { const rail = document.querySelector(".rail"), on = document.querySelector('#lines [aria-pressed="true"]');
+  if (on && on.offsetTop > rail.clientHeight - 80) rail.scrollTop = on.offsetTop - rail.clientHeight / 2; }
 // Install as a desktop app. The button shows only where the Claude desktop app offers the install.
 function refreshInstall() {
   if (!desktop || !desktop.install) return;

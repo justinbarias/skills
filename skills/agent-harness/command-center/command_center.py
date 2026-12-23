@@ -212,7 +212,8 @@ def read_plans(root: Path, problems: list[str]) -> tuple[list[dict], list[dict]]
         title = re.sub(rf"^(?:plan\s+)?{re.escape(plan_id)}[\s:.\-–—]+", "", title, flags=re.I) or title
         intro = next((line.strip() for line in text.split("\n")[1:] if line.strip() and not line.startswith(("#", "|", "-", "```", "~~~"))), "")
         plan_done = state == "completed"
-        plans.append({"id": plan_id, "title": title, "file": str(main.relative_to(root)), "state": state, "intro": plain(intro), "label": ""})
+        plans.append({"id": plan_id, "title": title, "file": str(main.relative_to(root)),
+                      "folder": f"docs/exec-plans/{state}/{stem}" if main.parent.name != state else "", "state": state, "intro": plain(intro), "label": ""})
         mine: list[dict] = []
         for kind, heading, *rest in blocks(text):
             if kind == "table":
@@ -519,10 +520,13 @@ def read_changes(root: Path, plans: list[dict], tasks: list[dict], gates: list[d
             if moved:
                 changes.append({"date": moved, "kind": "plan", "plan": plan["id"], "text": f"Plan {plan['id']}, {plan['title']}, moved to completed."})
     since = (today - timedelta(days=120)).isoformat()
-    log = git(root, "log", f"--since={since}", "--date=short", "--format=%ad%x09%h%x09%s", "-60", "--", "docs/exec-plans", "docs/PLANS.md")
-    for line in filter(None, log.split("\n")):
-        when, commit, subject = (line.split("\t") + ["", ""])[:3]
-        changes.append({"date": when, "kind": "commit", "commit": commit, "text": subject})
+    # Each commit starts with a \x01 mark. The files under it name the plans that the commit changed.
+    log = git(root, "log", f"--since={since}", "--date=short", "--name-only", "--format=%x01%ad%x09%h%x09%s", "-60", "--", "docs/exec-plans", "docs/PLANS.md")
+    for entry in filter(None, log.split("\x01")):
+        head, *files = entry.strip().split("\n")
+        when, commit, subject = (head.split("\t") + ["", ""])[:3]
+        touched = [plan["id"] for plan in plans if any(name == plan["file"] or (plan["folder"] and name.startswith(plan["folder"] + "/")) for name in files)]
+        changes.append({"date": when, "kind": "commit", "commit": commit, "text": subject, "plans": touched})
     order = {"gate": 0, "plan": 1, "task": 2, "commit": 3}
     changes.sort(key=lambda c: (c["date"], -order[c["kind"]]), reverse=True)
     return changes
@@ -540,7 +544,7 @@ def project_name(root: Path, ext: dict, read: Reader) -> str:
     return root.name
 
 
-def build(root: Path, config: Path | None = None) -> tuple[dict, list[str]]:
+def build(root: Path, config: Path | None = None, plan: str | None = None) -> tuple[dict, list[str]]:
     problems: list[str] = []
     today, read = date.today(), Reader(problems)
     ext = load_extension(root, config, problems)
@@ -554,6 +558,10 @@ def build(root: Path, config: Path | None = None) -> tuple[dict, list[str]]:
         problems.append("recent_days must be a whole number of days, 1 or more")
         days = 7
     handoff = read.table(ext.get("handoff"), "[handoff]")
+    default_plan = plan or read.text(ext.get("default_plan"), "default_plan")
+    if default_plan and default_plan not in [entry["id"] for entry in plans]:
+        problems.append(f"the default plan \"{default_plan}\" does not exist, so the page opens on all plans")
+        default_plan = ""
     data = {
         "meta": {
             "name": project_name(root, ext, read),
@@ -561,6 +569,7 @@ def build(root: Path, config: Path | None = None) -> tuple[dict, list[str]]:
             "commit": git(root, "rev-parse", "--short", "HEAD"),
             "branch": git(root, "rev-parse", "--abbrev-ref", "HEAD"),
             "recent_days": days,
+            "default_plan": default_plan,
             "extension": ext.get("_path", ""),
             "data": ext.get("_data_path", ""),
         },
@@ -605,12 +614,13 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="the repository root (default: the current directory)")
     parser.add_argument("--config", type=Path, help="the extension file (default: docs/command-center.toml in the root)")
     parser.add_argument("--out", type=Path, help="the output file (default: docs/generated/command-center.html in the root)")
+    parser.add_argument("--plan", help="the plan that the page opens on (default: default_plan in the extension file, or all plans)")
     parser.add_argument("--artifact", action="store_true", help="write the content-only form that a Claude artifact needs")
     parser.add_argument("--check", action="store_true", help="print problems and write nothing")
     parser.add_argument("--json", action="store_true", help="print the data and write nothing")
     args = parser.parse_args()
     root = args.root.resolve()
-    data, problems = build(root, args.config.resolve() if args.config else None)
+    data, problems = build(root, args.config.resolve() if args.config else None, args.plan)
     for problem in problems:
         print(f"command_center: {problem}", file=sys.stderr)
     if args.check:
